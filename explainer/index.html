@@ -1,0 +1,297 @@
+<title>BFP Security Explainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#F3F6F4; --panel:#FFFFFF; --ink:#14201C; --muted:#56635D; --line:#D5DDD8; --grid:#E3E9E5;
+  --probe:#C2362F; --target:#2F5BD3; --irr:#7F8A84; --accent:#0F6B57; --accent-ink:#FFFFFF;
+  --stage:#0F1A17; --stage-ink:#EAF3EF; --stage-muted:#9DB0A8; --stage-line:#27413A; --warn:#F2C47A; --good:#6FD79E; --bad:#FF8A82;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0B1210; --panel:#141E1B; --ink:#E6EEEA; --muted:#9AA8A1; --line:#2A3833; --grid:#1F2B27;
+    --probe:#F0645B; --target:#7C9DFF; --irr:#86938D; --accent:#3FBF9C; --accent-ink:#06120E;
+    --stage:#0A1412; --stage-line:#25403A;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0B1210; --panel:#141E1B; --ink:#E6EEEA; --muted:#9AA8A1; --line:#2A3833; --grid:#1F2B27;
+  --probe:#F0645B; --target:#7C9DFF; --irr:#86938D; --accent:#3FBF9C; --accent-ink:#06120E;
+  --stage:#0A1412; --stage-line:#25403A;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:16px/1.55 var(--body);padding-inline:16px}
+.wrap{max-width:980px;margin-inline:auto;padding-block:20px 56px;display:grid;gap:20px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
+p{margin:0}
+.label{font:500 .72rem/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+button{font:inherit}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--target);outline-offset:2px}
+
+.stage{position:relative;background:var(--stage);color:var(--stage-ink);border-radius:14px;aspect-ratio:16/9;max-width:100%;overflow:hidden;border:1px solid var(--stage-line)}
+.scene{position:absolute;inset:0;padding:clamp(18px,4.5%,44px) clamp(18px,5%,52px) clamp(64px,13%,92px);display:none;align-content:start;gap:clamp(8px,2vw,18px)}
+.scene.on{display:grid}
+.scene .label{color:var(--good)}
+.scene h2{font-size:clamp(1.25rem,4.1vw,2.7rem);font-weight:800;letter-spacing:-.015em}
+.scene p.sub{color:var(--stage-muted);font-size:clamp(.78rem,1.8vw,1.15rem);max-width:56ch}
+.rv{opacity:0;transform:translateY(10px)}
+.scene.on .rv{opacity:1;transform:none;transition:opacity .6s ease var(--d,0s),transform .6s ease var(--d,0s)}
+.hero{align-content:center}
+.hero h2{font-size:clamp(1.6rem,6vw,3.8rem)}
+
+.words{display:grid;gap:10px;align-content:start}
+.wchip{display:grid;gap:2px;padding:10px 12px;border-radius:8px;border-left:4px solid var(--c);background:rgba(255,255,255,.05)}
+.wchip b{font:500 clamp(.8rem,1.9vw,1.2rem)/1.1 var(--mono);color:var(--c)}
+.wchip span{font-size:clamp(.66rem,1.2vw,.82rem);color:var(--stage-muted)}
+.two{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(12px,3vw,32px);align-items:center}
+.erp svg{width:100%;height:auto;display:block}
+.erp .ax{font:10.5px var(--mono);fill:var(--stage-muted)}
+.erp .gl{stroke:var(--stage-line);stroke-width:1}
+.erp .tr{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
+.scene.on .erp .tr{animation:draw 2.4s ease-out both}
+.scene.on .erp .tr.t2{animation-delay:.5s} .scene.on .erp .tr.t3{animation-delay:1s}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+
+.chain{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(8px,2vw,22px);align-items:stretch;margin-top:6px}
+.node{position:relative;border:1.5px solid var(--stage-muted);border-radius:10px;padding:clamp(8px,1.6vw,16px);display:grid;gap:4px;align-content:start;background:rgba(255,255,255,.04)}
+.node b{font:600 clamp(.78rem,1.7vw,1.1rem)/1.15 var(--body)}
+.node span{font-size:clamp(.64rem,1.2vw,.84rem);color:var(--stage-muted)}
+.node.opt{border-style:dashed;border-color:var(--good);background:rgba(111,215,158,.08)}
+.node.opt em{font:500 .62rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--good);font-style:normal}
+.node:not(:last-child)::after{content:"";position:absolute;right:calc(-1 * clamp(8px,2vw,22px));top:50%;width:clamp(8px,2vw,22px);border-top:1.5px solid var(--stage-muted)}
+.note-row{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(8px,2vw,22px);font-size:clamp(.66rem,1.3vw,.9rem);color:var(--stage-muted)}
+.note-row div{border-top:1px solid var(--stage-line);padding-top:8px}
+.note-row b{color:var(--stage-ink);display:block}
+
+.threats{display:grid;gap:0;width:100%}
+.trow{display:grid;grid-template-columns:1.1fr 1.7fr .5fr;gap:12px;padding:clamp(6px,1.2vw,12px) 0;border-top:1px solid var(--stage-line);align-items:baseline;font-size:clamp(.7rem,1.55vw,1.02rem)}
+.trow.h{font:500 .66rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--stage-muted);border-top:0}
+.trow b{font-weight:600}
+.trow .no{font:600 clamp(.66rem,1.2vw,.82rem)/1 var(--mono);color:var(--bad);text-align:right}
+
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--stage-line);border:1px solid var(--stage-line);border-radius:10px;overflow:hidden}
+.fact{background:var(--stage);padding:clamp(8px,1.6vw,18px);display:grid;gap:4px}
+.fact b{font:500 clamp(1rem,3vw,2rem)/1 var(--mono);color:var(--good)}
+.fact span{font-size:clamp(.64rem,1.2vw,.84rem);color:var(--stage-muted)}
+.pledge{font:600 clamp(.82rem,1.9vw,1.2rem)/1.35 var(--display);border-left:4px solid var(--warn);padding-left:12px;max-width:60ch}
+
+.cap{position:absolute;left:0;right:0;bottom:0;padding:clamp(8px,1.6vw,16px) clamp(14px,4%,40px) clamp(14px,2.4vw,22px);background:linear-gradient(transparent,rgba(5,10,9,.88) 38%);min-height:clamp(54px,12%,84px);display:flex;align-items:flex-end}
+.cap p{font-size:clamp(.74rem,1.7vw,1.1rem);line-height:1.4;max-width:78ch;color:#F2F7F4}
+.bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.14)}
+.bar i{display:block;height:100%;width:0;background:var(--good)}
+.startover{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,10,9,.45);border:0;cursor:pointer;color:#fff}
+.startover[hidden]{display:none}
+.startover span{display:inline-flex;align-items:center;gap:12px;font:600 1.05rem/1 var(--body);background:var(--accent);color:var(--accent-ink);padding:16px 24px;border-radius:999px}
+.startover svg{width:18px;height:18px;fill:currentColor}
+
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.btn{font:600 .95rem/1 var(--body);padding:11px 16px;border-radius:8px;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;min-height:44px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.dot{font:500 .76rem/1 var(--mono);padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;min-height:36px}
+.dot[aria-current="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.time{font:500 .8rem/1 var(--mono);color:var(--muted)}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px}
+.card h3{font-size:1.1rem}
+.script ol{margin:0;padding-left:20px;display:grid;gap:12px}
+.script li::marker{font:500 .8rem var(--mono);color:var(--muted)}
+.script small{display:block;font:500 .7rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+details summary{cursor:pointer;font-weight:600}
+.src{font-size:.88rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:.9rem;z-index:10}
+@media (max-width:700px){
+  .two{grid-template-columns:1fr}
+  .chain{grid-template-columns:1fr 1fr}
+  .node:not(:last-child)::after{display:none}
+  .trow{grid-template-columns:1fr 1.4fr}
+  .trow .no{display:none}
+  .stage{aspect-ratio:auto;min-height:540px}
+  .scene{padding-bottom:110px}
+}
+@media (prefers-reduced-motion:reduce){ .rv{opacity:1;transform:none} .scene.on .rv{transition:none} .scene.on .erp .tr{animation:none} }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="label" style="color:var(--muted)">BrainLock explainer · about 80 seconds</span>
+    <h1 style="font-size:clamp(1.5rem,4vw,2.4rem);margin-top:6px">Can a brain test replace cyber defense?</h1>
+  </header>
+
+  <div class="stage" id="stage" aria-label="Animated explainer">
+    <section class="scene hero on" data-scene="0" aria-label="Introduction">
+      <span class="label rv" style="--d:.1s">Brain fingerprinting and security</span>
+      <h2 class="rv" style="--d:.2s">Can a brain test defend a network?</h2>
+      <p class="sub rv" style="--d:.35s">Short answer: no. Here is what it measures, where it could help, and where it can't.</p>
+    </section>
+
+    <section class="scene" data-scene="1" aria-label="How it works">
+      <span class="label rv" style="--d:0s">1 · What it measures</span>
+      <h2 class="rv" style="--d:.1s">It checks whether the brain recognizes a detail</h2>
+      <div class="two">
+        <div class="words">
+          <div class="wchip rv" style="--c:var(--probe);--d:.3s"><b>crowbar</b><span>Probe: a secret detail only an insider knows</span></div>
+          <div class="wchip rv" style="--c:var(--target);--d:.6s"><b>screwdriver</b><span>Target: taught to everyone beforehand</span></div>
+          <div class="wchip rv" style="--c:var(--irr);--d:.9s"><b>hammer</b><span>Irrelevant: a plausible but wrong detail</span></div>
+        </div>
+        <div class="erp rv" style="--d:.5s">
+          <svg viewBox="0 0 440 230" role="img" aria-label="Brain responses: probe and target rise to a peak near 450 milliseconds while the irrelevant trace stays flat">
+            <g id="erpgrid"></g>
+            <path class="tr t1" id="tr-irr" pathLength="1" style="stroke:var(--irr)"/>
+            <path class="tr t2" id="tr-tgt" pathLength="1" style="stroke:var(--target)"/>
+            <path class="tr t3" id="tr-prb" pathLength="1" style="stroke:var(--probe)"/>
+            <text class="ax" x="300" y="34" style="fill:var(--probe)">P300 at about 450 ms</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="2" aria-label="Where it could help">
+      <span class="label rv" style="--d:0s">2 · Where it could help</span>
+      <h2 class="rv" style="--d:.1s">At most, one extra layer for a few high-trust moments</h2>
+      <div class="chain">
+        <div class="node rv" style="--d:.3s"><b>Strong password</b><span>Manager, unique per site</span></div>
+        <div class="node rv" style="--d:.55s"><b>Multi-factor code</b><span>Hardware key or app</span></div>
+        <div class="node rv" style="--d:.8s"><b>Device check</b><span>Managed, patched device</span></div>
+        <div class="node opt rv" style="--d:1.2s"><em>Optional</em><b>Recognition check</b><span>Does the person know details only the owner knows?</span></div>
+      </div>
+      <div class="note-row rv" style="--d:1.7s">
+        <div><b>Only when</b>the person is present, consents, and the details are secret</div>
+        <div><b>Never instead of</b>the layers on its left</div>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="3" aria-label="What it cannot do">
+      <span class="label rv" style="--d:0s">3 · What it can't do</span>
+      <h2 class="rv" style="--d:.1s">Most attacks never involve a person you can test</h2>
+      <div class="threats">
+        <div class="trow h rv" style="--d:.2s"><span>Threat</span><span>What actually stops it</span><span style="text-align:right">Headset role</span></div>
+        <div class="trow rv" style="--d:.5s"><b>Phishing email</b><span>Filters, training, multi-factor sign-in</span><span class="no">None</span></div>
+        <div class="trow rv" style="--d:.9s"><b>Stolen password</b><span>Multi-factor authentication, password manager</span><span class="no">None</span></div>
+        <div class="trow rv" style="--d:1.3s"><b>Malware or ransomware</b><span>Patching, endpoint protection, backups</span><span class="no">None</span></div>
+        <div class="trow rv" style="--d:1.7s"><b>Remote intruder</b><span>Firewalls, network monitoring, access limits</span><span class="no">None</span></div>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="4" aria-label="Where BrainLock is today">
+      <span class="label rv" style="--d:0s">4 · Where BrainLock is today</span>
+      <h2 class="rv" style="--d:.1s">Evidence first, claims later</h2>
+      <div class="facts rv" style="--d:.4s">
+        <div class="fact"><b>120</b><span>adults in the planned pilot, 40 per group</span></div>
+        <div class="fact"><b>12 mo</b><span>from lab sign-on to a public preprint</span></div>
+        <div class="fact"><b>0</b><span>accuracy claims until results are published</span></div>
+      </div>
+      <p class="pledge rv" style="--d:.9s">An independent university lab runs the study, pre-registers the analysis, and publishes the result whatever it shows.</p>
+    </section>
+
+    <div class="cap" aria-live="polite"><p id="cap"></p></div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    <button class="startover" id="big" aria-label="Play the explainer"><span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg>Play explainer</span></button>
+  </div>
+
+  <div class="ctl">
+    <button class="btn" id="play">Play</button>
+    <button class="btn ghost" id="prev">Back</button>
+    <button class="btn ghost" id="next">Next</button>
+    <span class="time" id="time">0:00 / 0:00</span>
+    <div class="dots" id="dots" role="group" aria-label="Scenes"></div>
+  </div>
+
+  <section class="card script">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+      <h3>Narration script</h3>
+      <button class="btn ghost" id="copy">Copy script</button>
+    </div>
+    <p class="src">Read it aloud over the animation, or screen-record the page to make a video file. Each scene's time is shown beside it.</p>
+    <ol id="script"></ol>
+  </section>
+
+  <details class="card">
+    <summary>Sources and limits</summary>
+    <p class="src">The P300 recognition response and concealed-information tests are described in Farwell and Donchin (1991) and Rosenfeld and colleagues (2008). Countermeasure studies include Rosenfeld and colleagues (2004). Independent reviews, such as Meijer and colleagues (2013), question how well lab accuracy carries over to real-world use. The study figures on this page come from the BrainLock Validation Pilot Plan, which is a plan: no participants have been tested yet.</p>
+  </details>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+"use strict";
+var SCENES=[
+  {ms:9000, text:"Brain fingerprinting is sometimes pitched as the end of cyber defense. It isn't. In the next minute, we'll look at what it measures, where it could help security, and where it can't."},
+  {ms:17000, text:"The test shows a person a fast series of words while an EEG headset records their brain activity. When the brain recognizes a detail, a small spike follows about four hundred and fifty milliseconds later, called the P300. The test asks whether secret details produce that spike, and it can also say it can't tell."},
+  {ms:17000, text:"The honest security use is narrow. For a few high-trust moments, like someone recovering a critical account in the same room as an examiner, a recognition check could confirm they know details only the real owner knows. It would be one extra layer on top of the usual defenses, never a replacement."},
+  {ms:19000, text:"Most attacks never involve a person who can be tested. Phishing emails, stolen passwords, malware and remote intruders are stopped by filters, multi-factor sign-in, patching, monitoring and backups. A headset can't see any of them. That is why no brain test replaces cyber defense."},
+  {ms:18000, text:"BrainLock is early research. The next step is an independent, pre-registered study of one hundred and twenty adults, run by a university lab and published whatever the result. Until then, there are no accuracy claims. Trust comes from evidence, not slogans."}
+];
+var NAMES=["Intro","What it measures","Where it helps","What it can't do","Today"];
+var total=SCENES.reduce(function(s,x){return s+x.ms;},0);
+var cur=0, elapsed=0, playing=false, timer=null, last=0;
+function $(s){ return document.querySelector(s); }
+function fmt(ms){ var s=Math.round(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function toast(m){ var t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){t.hidden=true;},2400); }
+function start(i){ var s=0; for(var k=0;k<i;k++) s+=SCENES[k].ms; return s; }
+
+// ERP drawing (same shape as the BrainLock simulator: small early complex plus a Gaussian P300)
+(function(){
+  var W=440,H=230,L=34,R=10,T=14,B=30,t0=-200,t1=1000,v0=-4,v1=11;
+  function x(t){return L+(t-t0)/(t1-t0)*(W-L-R);} function y(v){return T+(v1-v)/(v1-v0)*(H-T-B);}
+  function f(t,amp,s){ if(t<0) return .3*Math.sin(t/37+s); var e=-1.5*Math.exp(-.5*Math.pow((t-100)/30,2))+1.3*Math.exp(-.5*Math.pow((t-190)/40,2)); return e+amp*Math.exp(-.5*Math.pow((t-450)/120,2))+.3*Math.sin(t/37+s)+.2*Math.sin(t/71+s*2); }
+  function path(a,s){ var d=""; for(var t=t0;t<=t1;t+=5) d+=(t===t0?"M":"L")+x(t).toFixed(1)+" "+y(f(t,a,s)).toFixed(1); return d; }
+  var g="";
+  [-200,0,200,400,600,800,1000].forEach(function(t){ g+='<line class="gl" x1="'+x(t)+'" x2="'+x(t)+'" y1="'+T+'" y2="'+(H-B)+'"/><text class="ax" x="'+x(t)+'" y="'+(H-B+16)+'" text-anchor="middle">'+t+'</text>'; });
+  [0,5,10].forEach(function(v){ g+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="ax" x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v+'</text>'; });
+  g+='<text class="ax" x="'+(W-R)+'" y="'+(H-2)+'" text-anchor="end">ms after the word appears</text>';
+  $("#erpgrid").innerHTML=g;
+  $("#tr-irr").setAttribute("d",path(0,1.3)); $("#tr-tgt").setAttribute("d",path(7.5,2.1)); $("#tr-prb").setAttribute("d",path(8.5,.4));
+})();
+
+// script panel + dots
+(function(){
+  var ol=$("#script"), dots=$("#dots");
+  SCENES.forEach(function(s,i){
+    var li=document.createElement("li"), sm=document.createElement("small"), p=document.createElement("p");
+    sm.textContent=NAMES[i]+" · "+fmt(start(i))+" to "+fmt(start(i)+s.ms); p.textContent=s.text; li.appendChild(sm); li.appendChild(p); ol.appendChild(li);
+    var b=document.createElement("button"); b.className="dot"; b.textContent=String(i+1); b.setAttribute("aria-label","Scene "+(i+1)+": "+NAMES[i]); b.addEventListener("click",function(){ jump(i); }); dots.appendChild(b);
+  });
+})();
+
+function show(i){
+  cur=i;
+  document.querySelectorAll(".scene").forEach(function(s){ s.classList.toggle("on", +s.dataset.scene===i); });
+  document.querySelectorAll(".dot").forEach(function(d,k){ d.setAttribute("aria-current", k===i?"true":"false"); });
+  $("#cap").textContent=SCENES[i].text;
+}
+function paint(){ $("#bar").style.width=(elapsed/total*100)+"%"; $("#time").textContent=fmt(elapsed)+" / "+fmt(total); }
+function jump(i){ elapsed=start(i); last=performance.now(); show(i); paint(); $("#big").hidden=true; if(!playing && elapsed<total) $("#play").textContent="Play"; }
+function setPlaying(p){
+  playing=p; $("#play").textContent=p?"Pause":(elapsed>=total?"Replay":"Play"); $("#big").hidden=p||elapsed>0;
+  clearInterval(timer);
+  if(p){ last=performance.now(); timer=setInterval(function(){
+    var n=performance.now(); elapsed+=n-last; last=n;
+    if(elapsed>=total){ elapsed=total; paint(); setPlaying(false); return; }
+    var i=0; while(i<SCENES.length-1 && elapsed>=start(i+1)) i++;
+    if(i!==cur) show(i);
+    paint();
+  },100); }
+}
+$("#play").addEventListener("click",function(){ if(elapsed>=total){ elapsed=0; show(0); paint(); } setPlaying(!playing); });
+$("#big").addEventListener("click",function(){ setPlaying(true); });
+$("#prev").addEventListener("click",function(){ jump(Math.max(0,cur-1)); });
+$("#next").addEventListener("click",function(){ jump(Math.min(SCENES.length-1,cur+1)); });
+document.addEventListener("keydown",function(e){
+  if(e.target.closest("button,summary")) return;
+  if(e.code==="Space"){ e.preventDefault(); $("#play").click(); }
+  else if(e.code==="ArrowRight") $("#next").click(); else if(e.code==="ArrowLeft") $("#prev").click();
+});
+$("#copy").addEventListener("click",function(){
+  var txt=SCENES.map(function(s,i){ return (i+1)+". "+NAMES[i]+" ("+fmt(start(i))+" to "+fmt(start(i)+s.ms)+")\n"+s.text; }).join("\n\n");
+  try{ navigator.clipboard.writeText(txt).then(function(){toast("Script copied");},function(){toast("Copy was blocked. Select the script text instead.");}); }
+  catch(e){ toast("Copy was blocked. Select the script text instead."); }
+});
+show(0); paint();
+})();
+</script>
