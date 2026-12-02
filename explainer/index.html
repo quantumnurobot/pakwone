@@ -95,6 +95,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--target);outli
 .dot{font:500 .76rem/1 var(--mono);padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;min-height:36px}
 .dot[aria-current="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .time{font:500 .8rem/1 var(--mono);color:var(--muted)}
+.voice{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.vf{display:flex;align-items:center;gap:8px;font:500 .8rem/1 var(--mono);color:var(--muted)}
+.vf select{font:500 .85rem var(--body);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px;max-width:220px}
+.btn[aria-pressed="false"]{background:transparent;color:var(--muted);border-color:var(--line)}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px}
 .card h3{font-size:1.1rem}
@@ -118,7 +122,7 @@ details summary{cursor:pointer;font-weight:600}
 
 <div class="wrap">
   <header>
-    <span class="label" style="color:var(--muted)">BrainLock explainer · about 80 seconds</span>
+    <span class="label" style="color:var(--muted)">BrainLock explainer · about 80 seconds, with voice</span>
     <h1 style="font-size:clamp(1.5rem,4vw,2.4rem);margin-top:6px">Can a brain test replace cyber defense?</h1>
   </header>
 
@@ -200,6 +204,24 @@ details summary{cursor:pointer;font-weight:600}
     <span class="time" id="time">0:00 / 0:00</span>
     <div class="dots" id="dots" role="group" aria-label="Scenes"></div>
   </div>
+  <div class="ctl voice" id="voicebar" hidden>
+    <button class="btn ghost" id="vtog" aria-pressed="true">Voice: on</button>
+    <label class="vf">Voice <select id="vsel"></select></label>
+    <label class="vf">Speed <select id="vspd"><option value="0.9">Slower</option><option value="1" selected>Normal</option><option value="1.1">Faster</option></select></label>
+    <span class="time" id="vnote">Narration uses your device's built-in voice.</span>
+  </div>
+
+  <section class="card" id="promo">
+    <div style="display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:baseline">
+      <h3>Promo cut</h3>
+      <span class="time">0:29 · supplied video</span>
+    </div>
+    <video id="promovid" controls preload="metadata" playsinline poster="promo-poster.jpg" style="width:100%;max-width:100%;aspect-ratio:16/9;border-radius:10px;background:#0F1A17">
+      <source src="promo.mp4" type="video/mp4">
+      Your browser can't play this video.
+    </video>
+    <p class="src">Dramatized, and not evidence of what BrainLock can do today. The breach data on screen comes from the sources listed in the video's footer. The product shown is a concept: BrainLock has no tested accuracy figures yet.</p>
+  </section>
 
   <section class="card script">
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
@@ -230,10 +252,53 @@ var SCENES=[
 var NAMES=["Intro","What it measures","Where it helps","What it can't do","Today"];
 var total=SCENES.reduce(function(s,x){return s+x.ms;},0);
 var cur=0, elapsed=0, playing=false, timer=null, last=0;
+var voiceOn=true, speechOK=("speechSynthesis" in window)&&("SpeechSynthesisUtterance" in window), speechDone=true, speechGen=0, voices=[], voiceName="";
+var MIN_SCENE=4000;
 function $(s){ return document.querySelector(s); }
 function fmt(ms){ var s=Math.round(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
-function toast(m){ var t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){t.hidden=true;},2400); }
+function toast(m){ var t=$("#toast"); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){t.hidden=true;},2800); }
 function start(i){ var s=0; for(var k=0;k<i;k++) s+=SCENES[k].ms; return s; }
+function speaking(){ return voiceOn && speechOK; }
+
+// ---- narration (browser speech synthesis) ----
+function loadVoices(){
+  if(!speechOK) return;
+  var all=speechSynthesis.getVoices()||[];
+  voices=all.filter(function(v){ return /^en/i.test(v.lang); });
+  if(!voices.length) voices=all;
+  var sel=$("#vsel"); sel.innerHTML="";
+  voices.forEach(function(v){ var o=document.createElement("option"); o.value=v.name; o.textContent=v.name+" ("+v.lang+")"; sel.appendChild(o); });
+  if(voices.length){
+    var pick=voices.filter(function(v){return v.name===voiceName;})[0] || voices.filter(function(v){return /natural|premium|enhanced|google us|samantha|aria|jenny|zira/i.test(v.name);})[0] || voices.filter(function(v){return v.default;})[0] || voices[0];
+    voiceName=pick.name; sel.value=voiceName;
+  }
+}
+function stopSpeech(){ speechGen++; if(speechOK){ try{ speechSynthesis.cancel(); }catch(e){} } }
+function sentences(t){ return t.match(/[^.!?]+[.!?]+\s*|[^.!?]+$/g)||[t]; }
+function syncVoiceUi(){ var b=$("#vtog"); b.textContent="Voice: "+(speaking()?"on":"off"); b.setAttribute("aria-pressed",String(speaking())); }
+function speakScene(i){
+  speechDone=false; stopSpeech();
+  if(!speaking()){ speechDone=true; return; }
+  var gen=speechGen, parts=sentences(SCENES[i].text), started=false, n=0;
+  var v=voices.filter(function(x){return x.name===voiceName;})[0];
+  var guard=setTimeout(function(){ if(gen===speechGen && !started){ speechOK=false; speechDone=true; $("#vnote").textContent="This browser blocked speech, so the explainer is showing captions only."; toast("Speech isn't available here. Captions only."); syncVoiceUi(); } },3000);
+  parts.forEach(function(txt){
+    var u=new SpeechSynthesisUtterance(txt.trim());
+    if(v){ u.voice=v; u.lang=v.lang; } else u.lang="en-US";
+    u.rate=+$("#vspd").value||1;
+    u.onstart=function(){ if(gen===speechGen){ started=true; clearTimeout(guard); } };
+    u.onend=function(){ if(gen!==speechGen) return; n++; if(n===parts.length) speechDone=true; };
+    u.onerror=function(e){ if(gen!==speechGen) return; if(e && (e.error==="canceled"||e.error==="interrupted")) return; speechOK=false; speechDone=true; clearTimeout(guard); syncVoiceUi(); };
+    try{ speechSynthesis.speak(u); }catch(e){ speechDone=true; }
+  });
+}
+if(speechOK){
+  $("#voicebar").hidden=false; loadVoices();
+  try{ speechSynthesis.onvoiceschanged=loadVoices; }catch(e){}
+  $("#vsel").addEventListener("change",function(){ voiceName=this.value; if(playing) speakScene(cur); });
+  $("#vspd").addEventListener("change",function(){ if(playing) speakScene(cur); });
+  $("#vtog").addEventListener("click",function(){ voiceOn=!voiceOn; syncVoiceUi(); if(playing){ if(voiceOn) speakScene(cur); else { stopSpeech(); speechDone=true; } } });
+}
 
 // ERP drawing (same shape as the BrainLock simulator: small early complex plus a Gaussian P300)
 (function(){
@@ -266,17 +331,32 @@ function show(i){
   $("#cap").textContent=SCENES[i].text;
 }
 function paint(){ $("#bar").style.width=(elapsed/total*100)+"%"; $("#time").textContent=fmt(elapsed)+" / "+fmt(total); }
-function jump(i){ elapsed=start(i); last=performance.now(); show(i); paint(); $("#big").hidden=true; if(!playing && elapsed<total) $("#play").textContent="Play"; }
+function jump(i){
+  elapsed=start(i); last=performance.now(); show(i); paint(); $("#big").hidden=true;
+  if(playing) speakScene(i); else { stopSpeech(); speechDone=true; if(elapsed<total) $("#play").textContent="Play"; }
+}
 function setPlaying(p){
   playing=p; $("#play").textContent=p?"Pause":(elapsed>=total?"Replay":"Play"); $("#big").hidden=p||elapsed>0;
   clearInterval(timer);
-  if(p){ last=performance.now(); timer=setInterval(function(){
-    var n=performance.now(); elapsed+=n-last; last=n;
-    if(elapsed>=total){ elapsed=total; paint(); setPlaying(false); return; }
-    var i=0; while(i<SCENES.length-1 && elapsed>=start(i+1)) i++;
-    if(i!==cur) show(i);
-    paint();
-  },100); }
+  if(p){
+    last=performance.now();
+    if(speaking() && speechOK){ try{ if(speechSynthesis.paused) speechSynthesis.resume(); else if(speechDone) speakScene(cur); }catch(e){ speakScene(cur); } } else speechDone=true;
+    timer=setInterval(function(){
+      var n=performance.now(); elapsed+=n-last; last=n;
+      var sceneEnd=start(cur)+SCENES[cur].ms, voice=speaking(), advance;
+      if(voice){
+        // A scene lasts as long as its narration, and at least a few seconds so the visuals can finish.
+        if(!speechDone) elapsed=Math.min(elapsed,sceneEnd-300);
+        advance=speechDone && elapsed-start(cur)>=Math.min(MIN_SCENE,SCENES[cur].ms);
+        if(advance) elapsed=Math.max(elapsed,start(cur)+Math.min(MIN_SCENE,SCENES[cur].ms));
+      } else advance=elapsed>=sceneEnd;
+      if(advance){
+        if(cur>=SCENES.length-1){ elapsed=total; paint(); setPlaying(false); stopSpeech(); return; }
+        elapsed=start(cur+1); show(cur+1); speakScene(cur); paint(); return;
+      }
+      paint();
+    },100);
+  } else if(speechOK){ try{ if(speechSynthesis.speaking) speechSynthesis.pause(); }catch(e){} }
 }
 $("#play").addEventListener("click",function(){ if(elapsed>=total){ elapsed=0; show(0); paint(); } setPlaying(!playing); });
 $("#big").addEventListener("click",function(){ setPlaying(true); });
